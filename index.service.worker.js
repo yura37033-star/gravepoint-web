@@ -2,7 +2,7 @@
 // рушій і ресурси, тому гра без мережі не запускається.
 // Значення в ___ ___ підставляє tools/build_web.py.
 const PREFIX = 'gravepoint-11-build-';
-const CACHE = PREFIX + '3-d85ad82b';
+const CACHE = PREFIX + '4-ac8e8140';
 /** Ім'я файлу → SHA-256. */
 const FILES = {
 	"index.144x144.png": "da835daa68a93e5999fb9bb0f54a76fac83b93576e95502ea3496732efd75415",
@@ -11,11 +11,11 @@ const FILES = {
 	"index.apple-touch-icon.png": "2dbceef5b71ea43d0ee573a2f08c236f2b7ede5be90ba43f3d314451a40de59a",
 	"index.audio.position.worklet.js": "9563a71ccf01e408b2ca37f5a0c9945a49f03c24971c3c7b88bc0c8f047a74a9",
 	"index.audio.worklet.js": "5b476a9c9ce642c0ee4256436d1bc31d9c38f868aca0f9a8e2a57c18d2dec2a3",
-	"index.html": "638db9cd9c7d2095200d9067bf6b23656bb8ad3c7063a7c9c0e4380b3121e0ef",
+	"index.html": "574c86edef7f901b96d8ae1ba8a66dd06dac026fef7f5c1ec1c55eb2dcd64732",
 	"index.icon.png": "960dac4756b671e217abe2beb03de4cfdeb3c7241e06809824eacc924e12f41c",
 	"index.js": "c430d0e8fbfdbb756b1809ef7b5bb5a3131325ed100bd23c8ff9f353129bbd16",
 	"index.manifest.json": "56726e7ece9a5ef7e41439497fb1d3c846a65354da48126c05d99a749cadcdd4",
-	"index.pck": "251cc94ff58bdc60d7bbc1a49d4bc22efec2f30224a308c7054ab6eebdebe864",
+	"index.pck": "18896885c50ab95a3c6972061faaeae7aa9a7c8ac6e905a2d24b8a9849322a0c",
 	"index.png": "3cb4495c0b98dfbe4b663cbf2b6836473572339beb66d902367893162a70be0e",
 	"index.wasm": "ff9a6dd128625680e56144c68144397c3ae8118f7b4af23ade85e5adee4446e0"
 };
@@ -100,6 +100,9 @@ self.addEventListener('fetch', (event) => {
 
 // Запущена гра питає, чи готова вона до роботи без мережі.
 self.addEventListener('message', (event) => {
+	if (event.data === 'build?') {
+		event.source.postMessage({ build: '4-ac8e8140'.split('-')[0] });
+	}
 	if (event.data === 'offline?') {
 		event.waitUntil(repair().catch(() => false).then((ready) => event.source.postMessage({ offline: ready })));
 	}

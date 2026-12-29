@@ -130,6 +130,38 @@ window.gravepoint = {
 	visibility: null,
 	/** Стан бою, рядок JSON: його читають перевірки в браузері. */
 	battle: '',
+	/** Гра повідомляє, чи можна зараз перезавантажити сторінку заради нової збірки. */
+	setBusy(busy) {
+		this.busy = busy;
+		this.useNewBuild();
+	},
+	busy: false,
+	useNewBuild() {},
+	/** Перезавантаження вже замовлено: стара сторінка ще відкрита, але бій чи тест не починає. */
+	reloading: false,
+	/** Виконується, коли номер збірки звірено й можна запускати рушій. */
+	checked: Promise.resolve(),
+	mode: navigator.standalone || matchMedia('(display-mode: standalone)').matches ? 'з іконки' : 'у браузері',
+	/** Тривалість частин тесту в секундах. Порожньо — за протоколом. Змінюють лише перевірки. */
+	testSeconds: '[]',
+	/** Чи не дасть браузер екрану згаснути під час тесту: 'так', 'ні' або '…'. */
+	awake: '…',
+	/** Просить не гасити екран (true) або дозволяє гасити (false). */
+	keepAwake(on) {
+		if (this.lock) {
+			this.lock.then((lock) => lock.release()).catch(() => {});
+			this.lock = null;
+		}
+		if (on) {
+			this.awake = '…';
+			this.lock = navigator.wakeLock ? navigator.wakeLock.request('screen') : Promise.reject(new Error('недоступно'));
+			this.lock.then(() => {
+				this.awake = 'так';
+			}, () => {
+				this.awake = 'ні';
+			});
+		}
+	},
 	insets() {
 		const style = getComputedStyle(document.getElementById('insets'));
 		return {
@@ -182,18 +214,52 @@ document.addEventListener('visibilitychange', () => {
 	}
 }());
 
-// Нова збірка вмикається сама: сторінка перезавантажується, щойно її завантажено повністю.
-// Це годиться, доки у грі немає вилазки, яку можна перервати.
+// Нова збірка вмикається сама, але не під час бою чи тесту. Відкрита гра вже вся в пам'яті,
+// тому дограє на старій збірці, а сторінка перезавантажиться, щойно гра звільниться.
 if ('serviceWorker' in navigator) {
-	const hadBuild = navigator.serviceWorker.controller !== null;
-	navigator.serviceWorker.addEventListener('controllerchange', () => {
-		if (hadBuild) {
+	let hadBuild = navigator.serviceWorker.controller !== null;
+	let switched = false;
+	window.gravepoint.useNewBuild = () => {
+		if (switched && !window.gravepoint.busy && !window.gravepoint.reloading) {
+			window.gravepoint.reloading = true;
 			window.location.reload();
 		}
+	};
+	navigator.serviceWorker.addEventListener('controllerchange', () => {
+		// Перше встановлення вмикає ту саму збірку, що вже відкрита.
+		switched = hadBuild;
+		hadBuild = true;
+		window.gravepoint.useNewBuild();
 	});
+	let startGame = () => {};
 	navigator.serviceWorker.addEventListener('message', (event) => {
+		if (event.data.build) {
+			// Збірка змінилася, доки сторінка відкривалася: ця сторінка стара, а решта файлів уже нові.
+			// Відповідь може запізнитися й прийти вже під час бою.
+			if (event.data.build !== '4') {
+				switched = true;
+				window.gravepoint.useNewBuild();
+			} else {
+				startGame();
+			}
+			return;
+		}
 		window.gravepoint.offline = event.data.offline ? 'готово' : 'не готово';
 	});
+	if (hadBuild) {
+		const ask = () => navigator.serviceWorker.controller.postMessage('build?');
+		window.gravepoint.checked = new Promise((resolve) => {
+			startGame = resolve;
+		});
+		ask();
+		setTimeout(ask, 1000);
+		// Якщо worker мовчить, гра все одно запускається, а не зависає.
+		setTimeout(() => {
+			if (!window.gravepoint.reloading) {
+				startGame();
+			}
+		}, 3000);
+	}
 	navigator.serviceWorker.ready.then((registration) => {
 		// Сам браузер може відкласти пошук нової збірки, тому шукаємо при запуску й поверненні в гру.
 		const checkForBuild = () => {
@@ -210,7 +276,7 @@ if ('serviceWorker' in navigator) {
 		</script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":50128,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":61488,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 // Штатне сховище Godot має спільну назву для всіх ігор на цьому домені, тому вимкнене.
 GODOT_CONFIG.persistentPaths = [];
 const GODOT_THREADS_ENABLED = false;
@@ -300,7 +366,7 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 	} else {
 		setStatusMode('progress');
-		engine.startGame({
+		window.gravepoint.checked.then(() => engine.startGame({
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
 					statusProgress.value = current;
@@ -310,7 +376,7 @@ const engine = new Engine(GODOT_CONFIG);
 					statusProgress.removeAttribute('max');
 				}
 			},
-		}).then(() => {
+		})).then(() => {
 			setStatusMode('hidden');
 			if ('serviceWorker' in navigator) {
 				navigator.serviceWorker.ready.then((registration) => registration.active.postMessage('offline?'));
