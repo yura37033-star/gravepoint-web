@@ -126,8 +126,10 @@ body {
 window.gravepoint = {
 	launch: '…',
 	offline: 'завантажується…',
-	/** Функція гри: відпустити джойстик і кнопку. */
-	release: null,
+	/** Функція гри: сторінку згорнули (true) або розгорнули (false). */
+	visibility: null,
+	/** Стан бою, рядок JSON: його читають перевірки в браузері. */
+	battle: '',
 	insets() {
 		const style = getComputedStyle(document.getElementById('insets'));
 		return {
@@ -140,10 +142,10 @@ window.gravepoint = {
 	},
 };
 
-// Згорнута сторінка може не отримати кінця дотику, тому відпускаємо все самі.
+// Згорнута сторінка може не отримати кінця дотику, тому гра відпускає все сама й ставить бій на паузу.
 document.addEventListener('visibilitychange', () => {
-	if (document.hidden && window.gravepoint.release) {
-		window.gravepoint.release();
+	if (window.gravepoint.visibility) {
+		window.gravepoint.visibility(document.hidden);
 	}
 });
 
@@ -208,7 +210,7 @@ if ('serviceWorker' in navigator) {
 		</script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":28712,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":50128,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 // Штатне сховище Godot має спільну назву для всіх ігор на цьому домені, тому вимкнене.
 GODOT_CONFIG.persistentPaths = [];
 const GODOT_THREADS_ENABLED = false;
