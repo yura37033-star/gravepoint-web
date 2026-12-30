@@ -126,8 +126,10 @@ body {
 window.gravepoint = {
 	launch: '…',
 	offline: 'завантажується…',
-	/** Функція гри: сторінку згорнули (true) або розгорнули (false). */
-	visibility: null,
+	/** Функція гри: отримує назву події сторінки, див. нижче. */
+	pageEvent: null,
+	/** Тимчасово, для арени: скільки разів яка подія прийшла. */
+	events: '',
 	/** Стан бою, рядок JSON: його читають перевірки в браузері. */
 	battle: '',
 	/** Гра повідомляє, чи можна зараз перезавантажити сторінку заради нової збірки. */
@@ -174,12 +176,24 @@ window.gravepoint = {
 	},
 };
 
-// Згорнута сторінка може не отримати кінця дотику, тому гра відпускає все сама й ставить бій на паузу.
-document.addEventListener('visibilitychange', () => {
-	if (window.gravepoint.visibility) {
-		window.gravepoint.visibility(document.hidden);
-	}
-});
+// Гра стає на паузу, коли iPhone забирає в неї екран. Згортання дає visibilitychange, а перемикач програм
+// і Центр керування — ні: сторінка ще вважається видимою. Тоді iOS лише скасовує дотик, яким зроблено жест.
+(function () {
+	const counts = { blur: 0, focus: 0, hidden: 0, visible: 0, cancel: 0, pagehide: 0, pageshow: 0 };
+	const report = (name) => {
+		counts[name] += 1;
+		window.gravepoint.events = Object.entries(counts).map(([key, count]) => `${key} ${count}`).join(', ');
+		if (window.gravepoint.pageEvent) {
+			window.gravepoint.pageEvent(name);
+		}
+	};
+	document.addEventListener('visibilitychange', () => report(document.hidden ? 'hidden' : 'visible'));
+	window.addEventListener('blur', () => report('blur'));
+	window.addEventListener('focus', () => report('focus'));
+	window.addEventListener('pagehide', () => report('pagehide'));
+	window.addEventListener('pageshow', () => report('pageshow'));
+	window.addEventListener('touchcancel', () => report('cancel'), true);
+}());
 
 // Маркер збереження: лічильник запусків. Номер показуємо лише після завершення запису.
 (function () {
@@ -236,7 +250,7 @@ if ('serviceWorker' in navigator) {
 		if (event.data.build) {
 			// Збірка змінилася, доки сторінка відкривалася: ця сторінка стара, а решта файлів уже нові.
 			// Відповідь може запізнитися й прийти вже під час бою.
-			if (event.data.build !== '4') {
+			if (event.data.build !== '5') {
 				switched = true;
 				window.gravepoint.useNewBuild();
 			} else {
@@ -276,7 +290,7 @@ if ('serviceWorker' in navigator) {
 		</script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":61488,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":62720,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 // Штатне сховище Godot має спільну назву для всіх ігор на цьому домені, тому вимкнене.
 GODOT_CONFIG.persistentPaths = [];
 const GODOT_THREADS_ENABLED = false;
